@@ -172,14 +172,14 @@ export class Attributes implements IAttributes {
         if (ctyp instanceof Structures.Data) {
           const found = DataStructure.runSyntax(c, input);
           if (found !== undefined) {
-            const attr = new ClassAttribute(found, visibility, found.getMeta(), found.getValue());
+            const attr = new ClassAttribute(found, visibility, found.getMeta(), found.getValue(), this.isReadOnly(c));
             this.instance.push(attr);
             input.scope.addIdentifier(attr);
           }
         } else if (ctyp instanceof Structures.ClassData) {
           const found = new ClassDataStructure().runSyntax(c, input);
           if (found !== undefined) {
-            const attr = new ClassAttribute(found, visibility, found.getMeta(), found.getValue());
+            const attr = new ClassAttribute(found, visibility, found.getMeta(), found.getValue(), this.isReadOnly(c));
             this.static.push(attr);
             input.scope.addIdentifier(attr);
           }
@@ -311,6 +311,16 @@ export class Attributes implements IAttributes {
     return false;
   }
 
+  private isReadOnly(node: StatementNode | StructureNode): boolean {
+    if (node instanceof StructureNode) {
+      const begin = node.getChildren()[0];
+      return begin instanceof StatementNode && begin.concatTokens().toUpperCase().includes("READ-ONLY");
+    }
+    const definition = node.findDirectExpression(Expressions.DataDefinition);
+    const nodes = definition ? [definition, ...definition.findAllExpressions(Expressions.TypeTableKey)] : [node];
+    return nodes.some(n => n.findDirectTokenByText("READ") !== undefined);
+  }
+
   private parseAttribute(node: StatementNode, visibility: Visibility, input: SyntaxInput): ClassAttribute {
     let found: TypedIdentifier | undefined;
     const s = node.get();
@@ -327,9 +337,10 @@ export class Attributes implements IAttributes {
       throw new Error("ClassAttribute, unexpected node, " + this.filename);
     }
 
-    input.scope.addIdentifier(found);
+    const attr = new ClassAttribute(found, visibility, found.getMeta(), found.getValue(), this.isReadOnly(node));
+    input.scope.addIdentifier(attr);
 
-    return new ClassAttribute(found, visibility, found.getMeta(), found.getValue());
+    return attr;
   }
 
 }

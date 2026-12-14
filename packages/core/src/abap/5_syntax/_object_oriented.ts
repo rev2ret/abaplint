@@ -11,7 +11,7 @@ import {IEventDefinition} from "../types/_event_definition";
 import {TypedIdentifier} from "../types/_typed_identifier";
 import {Visibility} from "../4_file_information/visibility";
 import {IReferenceExtras} from "./_reference";
-import {ClassDefinition} from "../types";
+import {ClassDefinition, InterfaceDefinition} from "../types";
 
 // todo, think some of the public methods can be made private
 // todo: changet this class to static? for performance
@@ -240,6 +240,40 @@ export class ObjectOriented {
     }
 
     return "private";
+  }
+
+  // READ-ONLY attributes may only be modified by the defining class, its subclasses, and its friends
+  // (or, for an interface attribute, by an implementing class, its subclasses, or a friend)
+  public isReadOnlyWritable(
+    def: IClassDefinition | IInterfaceDefinition | undefined,
+    foundDef: IClassDefinition | IInterfaceDefinition | undefined,
+    enclosing: string | undefined,
+    attrName?: string): boolean {
+
+    if (foundDef === undefined) {
+      if (attrName?.includes("~")) {
+        foundDef = this.scope.findInterfaceDefinition(attrName.split("~")[0]);
+      } else if (def instanceof InterfaceDefinition) {
+        foundDef = def;
+      }
+    }
+    if (foundDef === undefined) {
+      return true;
+    }
+    if (enclosing === undefined) {
+      return false;
+    }
+    if (foundDef instanceof InterfaceDefinition) {
+      const enclosingDef = this.scope.findClassDefinition(enclosing);
+      if (enclosingDef === undefined) {
+        return false;
+      }
+      if (this.findInterfaces(enclosingDef).some(i => i.name.toUpperCase() === foundDef.getName().toUpperCase())) {
+        return true;
+      }
+      return def instanceof ClassDefinition && this.hasFriendship(def, enclosing.toUpperCase());
+    }
+    return this.memberNotVisible(Visibility.Protected, def, foundDef, enclosing) === undefined;
   }
 
   // the fixture methods of a test class are called by ABAP Unit only, returns the message otherwise

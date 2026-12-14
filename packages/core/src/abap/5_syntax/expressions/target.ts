@@ -155,8 +155,10 @@ export class Target {
           context = context.getRowType();
         }
       } else if (current.get() instanceof Expressions.AttributeName) {
+        const isWrite = allowReadOnly === false
+          && !children.slice(currentIndex).some(c => c.get() instanceof InstanceArrow || c.get() instanceof Dereference);
         const type = children.length === 0 ? ReferenceType.DataWriteReference : ReferenceType.DataReadReference;
-        context = AttributeName.runSyntax(context, current, input, type);
+        context = AttributeName.runSyntax(context, current, input, type, true, isWrite);
       }
     }
 
